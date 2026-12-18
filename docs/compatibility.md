@@ -40,7 +40,6 @@ stránka LDFU nabídne, jinak jednou přes USB (`.uf2`).
   někdy ne. Aktualizace rádiem je na vlastní zvážení a bez předchozího ověření ji
   nedoporučujeme: nejdřív v CLI `reboot`, potom `powerlog`. Pokračujte jen tehdy,
   když `Last reset reason` ukazuje **Soft Reset**. Pracujeme na tom.
-- **ProMicro (Faketec):** aktualizace rádiem zatím nefunguje. Používejte USB.
 - **Nízké napětí (např. LiFePO4 kolem 3,0–3,5 V):** restart se může změnit v Cold
   Boot. Bootloader 1.0.1 s firmwarem v1.19.0.03 to obchází.
 - **Bootloader, který nenaběhne,** jde opravit jen programátorem (SWD). Nový bootloader
@@ -88,7 +87,6 @@ if the LDFU page offers it, otherwise once over USB (`.uf2`).
   the update works, sometimes not. The radio update is at your own discretion and we do
   not recommend it without checking first: run `reboot`, then `powerlog` in the CLI, and
   go on only if `Last reset reason` shows **Soft Reset**. We are working on it.
-- **ProMicro (Faketec):** the radio update does not work yet. Use USB.
 - **Low voltage (e.g. LiFePO4 around 3.0–3.5 V):** the restart can turn into a Cold
   Boot. Bootloader 1.0.1 with firmware v1.19.0.03 works around it.
 - **A bootloader that does not start** can only be repaired with a programmer (SWD).
