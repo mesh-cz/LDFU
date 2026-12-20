@@ -14,18 +14,21 @@ Kód je ve dvou samostatných repozitářích.
 |---|---|---|
 | **Bootloader** | repozitář `ldfu-bootloader` | bootloader repeateru: přijme firmware rádiem (GFSK přes SX1262), USB (disk UF2) zůstává |
 | **Updater** | repozitář `ldfu-updater` | firmware updateru (Heltec V4, Heltec V3, XIAO ESP32-S3 + Wio-SX1262): drží firmwary a posílá je repeaterům |
-| **Webová stránka** | <https://tools.meshcore.cz/ldfu> | ovládání updateru z prohlížeče (Chrome, Edge) přes USB nebo Bluetooth, soubory ke stažení, nápověda |
+| **Webová stránka** | <https://tools.meshcore.cz/ldfu> | ovládání updateru z prohlížeče (Chrome, Edge) přes USB nebo Bluetooth, soubory ke stažení, nápověda; updater má navíc vlastní stránku přes svou Wi-Fi (`LDFU-XXXX`, http://192.168.111.1) |
 | **Firmware repeateru** | MeshCore Czech | příkaz `start ldfu ota`, kterým správce pošle repeater do aktualizace |
 
 ```
-prohlížeč ── USB / Bluetooth ── LDFU updater ── GFSK 869,525 MHz ── repeater (bootloader LDFU)
+prohlížeč ── USB / Bluetooth / Wi-Fi ── LDFU updater ── GFSK 869,525 MHz ── repeater (bootloader LDFU)
 ```
 
 ## Jak aktualizace probíhá
 
-1. Do updateru nahrajete firmware pro desku repeateru (webová stránka).
+1. Do updateru nahrajete firmware pro desku repeateru (webová stránka nebo stránka
+   updateru přes Wi-Fi).
 2. Na repeateru, ke kterému jste přihlášení jako správce, zadáte `start ldfu ota`.
-   Repeater odpoví tokenem a restartuje se do bootloaderu.
+   Repeater odpoví tokenem a restartuje se do bootloaderu. Od firmwaru v1.19.0.04
+   může token zvolit správce sám (`start ldfu ota [MHz] [token]`), takže ztracená
+   odpověď nevadí.
 3. Updater repeater uvidí v seznamu i s deskou a silou signálu. Kliknete na **Aktualizovat**.
 4. Firmware se přenese asi za 3 minuty, zkontroluje se a repeater naběhne s novou verzí.
    Nastavení, identita, hesla ani poloha se nemění.
@@ -40,6 +43,10 @@ Podrobně: [docs/how-it-works.md](docs/how-it-works.md).
   repeater se za 10 minut sám vrátí do firmwaru.
 - **Přerušený přenos jde obnovit**, repeater na updater počká.
 - **Rádiem jde aktualizovat i samotný bootloader**; firmware a nastavení zůstanou.
+- **Token se nevysílá** (bootloader 1.1.0, protokol v2): START ho dokazuje HMAC-SHA256
+  a repeater před spuštěním zkontroluje SHA-256 celého obrazu.
+- **Updater přes Wi-Fi** z jakéhokoli telefonu s prohlížečem, i bez internetu; přes
+  hotspot nebo domácí Wi-Fi stáhne firmware rovnou z tools.meshcore.cz.
 - **USB zůstává:** dvojitý reset, disk UF2.
 - **Rádio:** GFSK 50 kb/s, 869,525 MHz (lze změnit), šířka asi 75 kHz.
 
@@ -49,6 +56,8 @@ Podrobně: [docs/how-it-works.md](docs/how-it-works.md).
    (MeshCore Czech v1.19.0.03 a novější). Přechod z OTAFIX se dělá jednou:
    [docs/migration-otafix.md](docs/migration-otafix.md).
 2. Updater nahrajete z webové stránky <https://tools.meshcore.cz/ldfu> (záložka Updater).
+   **Bootloader 1.1.0 vyžaduje updater 1.1.0:** nejdřív aktualizujte updater, pak
+   bootloadery repeaterů.
 3. Pak už aktualizujete rádiem.
 
 Které verze spolu fungují a známé problémy: [docs/compatibility.md](docs/compatibility.md).
@@ -60,7 +69,7 @@ Které verze spolu fungují a známé problémy: [docs/compatibility.md](docs/co
 | [docs/how-it-works.md](docs/how-it-works.md) | jak LDFU funguje: vstup do aktualizace, přenos, kontroly, aktualizace bootloaderu |
 | [docs/migration-otafix.md](docs/migration-otafix.md) | přechod z OTAFIX na LDFU krok za krokem (USB nebo Bluetooth) |
 | [docs/compatibility.md](docs/compatibility.md) | verze bootloaderu, updateru a firmwaru, známé problémy |
-| [docs/PROTOCOL.md](docs/PROTOCOL.md) | specifikace rádiového protokolu LDFU (verze 1) |
+| [docs/PROTOCOL.md](docs/PROTOCOL.md) | specifikace rádiového protokolu LDFU (verze 2, verze 1 v oddílu 11) |
 
 ## Podpořte vývoj
 
@@ -95,14 +104,16 @@ code lives in two separate repositories.
 |---|---|---|
 | **Bootloader** | repository `ldfu-bootloader` | repeater bootloader: receives firmware over the radio (GFSK on the SX1262); USB (UF2 drive) stays |
 | **Updater** | repository `ldfu-updater` | updater firmware (Heltec V4, Heltec V3, XIAO ESP32-S3 + Wio-SX1262): stores firmwares and sends them to repeaters |
-| **Web page** | <https://tools.meshcore.cz/ldfu> | controls the updater from the browser (Chrome, Edge) over USB or Bluetooth, downloads, help |
+| **Web page** | <https://tools.meshcore.cz/ldfu> | controls the updater from the browser (Chrome, Edge) over USB or Bluetooth, downloads, help; the updater also has its own page over its Wi-Fi (`LDFU-XXXX`, http://192.168.111.1) |
 | **Repeater firmware** | MeshCore Czech | the `start ldfu ota` command an admin uses to send the repeater into an update |
 
 ### How an update runs
 
-1. Store the firmware for the repeater's board in the updater (web page).
+1. Store the firmware for the repeater's board in the updater (web page or the
+   updater's page over Wi-Fi).
 2. On the repeater, logged in as admin, run `start ldfu ota`. The repeater answers with
-   a token and restarts into the bootloader.
+   a token and restarts into the bootloader. From firmware v1.19.0.04 the admin can pick
+   the token (`start ldfu ota [MHz] [token]`), so a lost answer does not matter.
 3. The updater lists the repeater with its board and signal level. Click **Update**.
 4. The firmware arrives in about 3 minutes, is checked and the repeater starts the new
    version. Settings, identity, passwords and location stay.
@@ -117,6 +128,10 @@ Details: [docs/how-it-works.md](docs/how-it-works.md).
   the repeater returns to its firmware after 10 minutes.
 - **An interrupted transfer can be resumed**; the repeater waits for the updater.
 - **The bootloader itself can be updated over the radio**; firmware and settings stay.
+- **The token never goes on the air** (bootloader 1.1.0, protocol v2): START proves it
+  with HMAC-SHA256 and the repeater checks the SHA-256 of the whole image before it starts it.
+- **Updater over Wi-Fi** from any phone with a browser, no internet needed; through a
+  hotspot or home Wi-Fi it downloads firmware straight from tools.meshcore.cz.
 - **USB stays:** double reset, UF2 drive.
 - **Radio:** GFSK 50 kbps, 869.525 MHz (configurable), about 75 kHz wide.
 
@@ -126,6 +141,8 @@ Details: [docs/how-it-works.md](docs/how-it-works.md).
    (MeshCore Czech v1.19.0.03 or newer). Moving from OTAFIX is done once:
    [docs/migration-otafix.md](docs/migration-otafix.md).
 2. Flash the updater from <https://tools.meshcore.cz/ldfu> (tab Updater).
+   **Bootloader 1.1.0 needs updater 1.1.0:** update the updater first, then the
+   repeaters' bootloaders.
 3. From then on, update over the radio.
 
 Compatible versions and known issues: [docs/compatibility.md](docs/compatibility.md).

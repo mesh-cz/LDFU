@@ -1,6 +1,7 @@
 # LDFU protocol specification
 
-Version: **1**. Protocol version byte: `1`.
+Version: **2** (LDFU bootloader 1.1.0 and newer). Protocol version byte: `2`.
+Version 1 (bootloader 1.0.x) differs only where section 11 says.
 
 LDFU moves an application image from an **LDFU updater** (Heltec V4, Heltec V3 or XIAO ESP32-S3 + Wio-SX1262) to an
 nRF52840 **repeater** running the LDFU bootloader, over an SX1262 GFSK link:
@@ -73,11 +74,11 @@ so an updater that lost its session learns it at once.
 | `0x16` | POLL | updater → repeater | none; the repeater answers with ACK |
 | `0x20` | ACK | repeater → updater | 2.5 |
 
-### 2.3 BEACON payload (23 bytes)
+### 2.3 BEACON payload (31 bytes)
 
 | Offset | Size | Field |
 |---|---|---|
-| 0 | 1 | protocol version (1) |
+| 0 | 1 | protocol version (2) |
 | 1 | 2 | board id (section 9) |
 | 3 | 4 | bootloader version (`MK_BOOTLOADER_VERSION`: major << 16, minor << 8, patch) |
 | 7 | 1 | flags: bit0 token required, bit1 application valid, bit2 suspended session (resumable), bit3 accepts a bootloader update over the radio, bit4 and really copies it |
@@ -88,21 +89,39 @@ so an updater that lost its session learns it at once.
 | 18 | 2 | suspended session: next chunk |
 | 20 | 2 | reserved (0) |
 | 22 | 1 | RSSI of the last frame received from an updater, dBm (signed; 0 if none) |
+| 23 | 8 | nonce: the next START must be proven with it (2.4) |
 
 ### 2.4 START payload
 
 | Offset | Size | Field |
 |---|---|---|
-| 0 | 1 | protocol version (1) |
+| 0 | 1 | protocol version (2) |
 | 1 | 1 | flags: bit0 resume |
-| 2 | 8 | session token (zeros if none) |
-| 10 | 1 | update mode: `0x04` application, `0x02` LDFU bootloader (only when the beacon has bit3, section 8.1) |
-| 11 | 4 | image size in bytes (multiple of 4) |
-| 15 | 4 | image CRC32 (IEEE 802.3, the whole `.bin`) |
-| 19 | 1 | init packet length *n* (max 64) |
-| 20 | *n* | Nordic init packet (`.dat` from the DFU package) |
+| 2 | 1 | update mode: `0x04` application, `0x02` LDFU bootloader (only when the beacon has bit3, section 8.1) |
+| 3 | 4 | image size in bytes (multiple of 4) |
+| 7 | 4 | image CRC32 (IEEE 802.3, the whole `.bin`): identifies the image (resume, token record) |
+| 11 | 32 | image SHA-256 (the whole `.bin`): checked at FINISH |
+| 43 | 1 | init packet length *n* (max 64) |
+| 44 | *n* | Nordic init packet (`.dat` from the DFU package) |
+| 44+*n* | 16 | MAC: proof of the session token |
 
-### 2.5 ACK payload (16 bytes)
+The token itself never goes on the air. The MAC is the first 16 bytes of
+
+    HMAC-SHA256(key = session token (8 bytes),
+                message = nonce (8) | repeater id (4, little endian) | START payload bytes 0 .. 43+n)
+
+with the nonce of the latest BEACON or ACK of that repeater. Without a token
+(the beacon has no flag bit0) the updater uses eight zero bytes as the key and
+the repeater does not check the MAC.
+
+A nonce is used up by the first START proven with it: the repeater draws a new
+one from its hardware random number generator (also at every start of radio
+DFU), so a START recorded from the air is never accepted again. Exception: a
+START repeated because its answer was lost carries the nonce that opened the
+current session; the repeater accepts it only to keep that session (resume or
+repeat, 4.2), never for a new one.
+
+### 2.5 ACK payload (24 bytes)
 
 | Offset | Size | Field |
 |---|---|---|
@@ -114,6 +133,7 @@ so an updater that lost its session learns it at once.
 | 12 | 1 | RSSI of the frame being acknowledged, dBm (signed) |
 | 13 | 1 | SNR is not available in GFSK: reserved (0) |
 | 14 | 2 | `seq` of the frame being acknowledged |
+| 16 | 8 | the repeater's current nonce (2.4) |
 
 ### 2.6 Status codes
 
@@ -121,13 +141,13 @@ so an updater that lost its session learns it at once.
 |---|---|---|
 | 0 | OK | |
 | 1 | BUSY_ERASE | START accepted, erase in progress: wait `hold_ms`, then POLL |
-| 2 | BAD_TOKEN | token missing or wrong |
+| 2 | BAD_TOKEN | START proof wrong: wrong token, or a nonce already used (the ACK carries the current one) |
 | 3 | BAD_STATE | frame not valid now (e.g. DATA without a session) |
 | 4 | BAD_PARAM | unsupported version, mode, size or init packet |
 | 5 | TOO_LARGE | image larger than the application region (bootloader: larger than 40 KiB, or the staging area holds application code) |
 | 6 | DFU_ERROR | the DFU core rejected the init packet or a write |
 | 7 | INCOMPLETE | FINISH before all chunks are stored |
-| 8 | BAD_CRC | CRC32 of the stored image differs from START |
+| 8 | BAD_CRC | SHA-256 of the stored image differs from START (version 1: CRC32) |
 | 9 | INVALID_IMAGE | the DFU core rejected the image (init packet CRC16); bootloader: not a bootloader for this board |
 
 ## 3. Data transfer
@@ -152,18 +172,22 @@ about 0.7 s including the acknowledgement: about 45 kbps net, **~1.5 min for a
 1. **Discovery.** The repeater sends BEACON every 3 s (+ random 0-500 ms) while
    it has no active session. The updater lists the repeaters it hears (id, board,
    RSSI, flags).
-2. **START.** The updater sends START. The repeater checks version, token, mode
-   and size, parses the init packet and answers:
-   - resume (flag set, CRC32 and size equal to the suspended session): ACK OK
+2. **START.** The updater sends START with the nonce of the beacon it heard. The
+   repeater checks version, MAC, mode and size, parses the init packet and answers:
+   - BAD_TOKEN when the MAC does not match. If the nonce in that ACK differs
+     from the one the updater used (another START or a restart of the
+     repeater used it up), the updater proves START again with the new nonce;
+     if it is the same, the token is wrong;
+   - resume (flag set, CRC32, SHA-256 and size equal to the suspended session): ACK OK
      with the session id and `base` = next chunk; no erase;
-   - repeat (CRC32 and size equal to the current session, nothing stored yet):
+   - repeat (CRC32, SHA-256 and size equal to the current session, nothing stored yet):
      the answer to an earlier START was lost; ACK OK, no new erase;
    - new session: it stores the token record (7.2), answers **BUSY_ERASE** with
      the new session id and `hold_ms` = estimated erase time (about 90 ms per
      4 KiB page, e.g. ~11 s for 500 KB, ~18 s for the largest image), erases the
      pages of the image, then answers POLL with OK and `base` = 0.
 3. **DATA** windows until `base` × 240 ≥ image size.
-4. **FINISH.** The repeater computes the CRC32 of the stored image, lets the
+4. **FINISH.** The repeater computes the SHA-256 of the stored image, lets the
    DFU core validate it against the init packet, answers OK, activates the
    image and starts the application. On BAD_CRC or INVALID_IMAGE the session
    stays open; the updater sends ABORT or starts again. If the OK acknowledgement
@@ -213,9 +237,9 @@ file; a file whose board id does not match the beacon is refused.
 |---|---|
 | Turnaround before the repeater answers | ≥ 5 ms after the end of the received frame |
 | Updater wait for an ACK after DATA_ACKREQ, POLL | 300 ms |
-| Updater wait for an ACK after FINISH | 3 s (the repeater computes the CRC32 of the whole image first); 3 tries |
+| Updater wait for an ACK after FINISH | 5 s (the repeater hashes the whole image first, about 1 s for the largest); 3 tries |
 | Retries of DATA_ACKREQ / POLL without an ACK | 10, then pause 2 s and continue with POLL until the 60 s session timeout |
-| START retries | 5 × 1 s; on BUSY_ERASE wait `hold_ms` + 1 s, then POLL |
+| START retries | 1 s each, at least 5 and until 30 s have passed (an answer lost before the erase: the repeater erases up to ~20 s without listening); on BUSY_ERASE wait `hold_ms` + 1 s, then POLL |
 
 ### 6.3 Weak acknowledgement link
 
@@ -226,15 +250,19 @@ POLL. The updater never assumes a chunk is stored until an ACK says so.
 
 ### 7.1 Firmware command
 
-`start ldfu ota [freq_mhz]` (MeshCore remote admin, authenticated; MeshCore
-Czech v1.19.0.03 and newer). On an LDFU bootloader `start ota`
+`start ldfu ota [freq_mhz] [token]` (MeshCore remote admin, authenticated; MeshCore
+Czech v1.19.0.03 and newer; the token argument from the version after it). On an LDFU bootloader `start ota`
 replies `ERR: LDFU bootloader, use: start ldfu ota`. The command:
 
 1. Checks that the bootloader version string starts with `ldfu-`, otherwise
    replies `ERR: bootloader is not LDFU`.
 2. Validates the frequency (allowed bands, section 1), otherwise
    `ERR: bad frequency`. Default: 869.525 MHz.
-3. Generates a random 8-byte token.
+3. Takes the administrator's own token (16 hex digits, not all zero; frequency
+   and token in any order), otherwise generates a random 8-byte token. A token
+   chosen beforehand (the LDFU web page makes one with the whole command)
+   makes a lost reply harmless. A bad token: `ERR: bad token (16 hex digits,
+   not all zero)`, nothing restarts.
 4. Writes the hand-over block (below), sets `GPREGRET = 0xA8` and resets after
    2 s so the reply can go out. With bootloader `ldfu-1.0.1` or newer it also
    writes a request slot in flash (7.4).
@@ -307,9 +335,20 @@ bootloader settings page, from `0xFF000` offset `0xC00` to the end of the page.
   frees them all as well.
 - Older LDFU bootloaders get the RAM block alone.
 
-Known limitation of version 1: the token travels in clear text in START. It
-stops an updater that does not know it; it does not stop someone who listens to
-that START and races the legitimate updater.
+### 7.5 What the token protects (version 2)
+
+- The token never goes on the air; START proves it with a MAC bound to a fresh
+  nonce, the repeater id and the whole START (mode, size, CRC32, SHA-256, init
+  packet). A listener can neither start an update nor replay a recorded START,
+  also not after the repeater restarted with the same token (token record).
+- DATA frames carry no proof, but the SHA-256 of the whole image travels in
+  START under the MAC: an image changed on the air is refused at FINISH
+  (BAD_CRC) and never started.
+- Not covered: someone who jams the channel or sends DATA, POLL or ABORT
+  frames of a running session can make it fail (the application region is
+  then erased and the repeater waits in radio DFU with the token record, as
+  after a power loss). The token is 64 bits: guessing it from a recorded START
+  is not practical.
 
 ## 8. Image checks
 
@@ -318,7 +357,7 @@ that START and races the legitimate updater.
    S140 6.1.1, `0x27000` for S140 7.3.0 on XIAO and SenseCAP), init packet
    (device type and SoftDevice requirement, as with USB DFU).
 2. Per frame: SX1262 CRC16.
-3. FINISH: CRC32 of the stored image against START, then the DFU core check
+3. FINISH: SHA-256 of the stored image against START, then the DFU core check
    against the init packet CRC16. Only then is the image marked valid.
 
 ### 8.1 Bootloader update (mode `0x02`)
@@ -336,7 +375,7 @@ its `.dat`; the repeater does not check the init packet in this mode.
    40 KiB application data reserve. The repeater refuses (`TOO_LARGE`) when
    that area may hold application code. Only the staging pages are erased:
    the application stays valid and keeps its settings.
-2. FINISH: CRC32 against START, then the image must be a bootloader for this
+2. FINISH: SHA-256 against START, then the image must be a bootloader for this
    board (stack pointer in RAM, reset handler in the bootloader region, the
    board tag of the build); otherwise `INVALID_IMAGE`.
 3. The repeater marks the staged copy and resets. At the start the MBR copies
@@ -378,3 +417,33 @@ Updater 0.4.0: `put bl <size> [name]` stores an LDFU bootloader (at most
 only to a repeater whose beacon has flag bit3.
 
 Later: `auto_flash` and firmware mapping by board id.
+
+## 11. Version 1 (bootloader 1.0.x)
+
+LDFU bootloaders 1.0.x speak version 1. Updater 1.1.0 and newer speak both and
+choose by the version byte of the beacon; updater 1.0.x knows only version 1
+and does not list repeaters with bootloader 1.1.0. Differences from version 2:
+
+- BEACON: 23 bytes, version byte `1`, no nonce.
+- ACK: 16 bytes, no nonce.
+- START: the token in clear, no SHA-256, no MAC:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 1 | protocol version (1) |
+| 1 | 1 | flags: bit0 resume |
+| 2 | 8 | session token (zeros if none) |
+| 10 | 1 | update mode |
+| 11 | 4 | image size in bytes |
+| 15 | 4 | image CRC32 |
+| 19 | 1 | init packet length *n* (max 64) |
+| 20 | *n* | Nordic init packet |
+
+- FINISH checks the CRC32 of the image instead of its SHA-256.
+- A new session stores the token of START in the token record (version 2:
+  the token the repeater was given, 7.2).
+
+Known limitations of version 1: someone who listens to a START learns the
+token and can start an update of his own, or replay that START later; DATA
+frames changed on the air can keep both the CRC32 and the init packet CRC16
+and are then accepted. Version 2 closes both.

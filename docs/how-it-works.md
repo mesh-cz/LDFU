@@ -9,13 +9,14 @@ the whole chain.
 
 | Part | Role |
 |---|---|
-| Repeater firmware (MeshCore Czech) | `start ldfu ota [MHz]`: hands a session token and the frequency to the bootloader and restarts into it |
+| Repeater firmware (MeshCore Czech) | `start ldfu ota [MHz] [token]`: hands a session token (its own or the admin's) and the frequency to the bootloader and restarts into it |
 | LDFU bootloader (repository `ldfu-bootloader`) | sends beacons, receives the image, checks it and starts it; USB DFU (UF2 drive + serial) stays for recovery |
 | LDFU updater (repository `ldfu-updater`) | runs the whole radio protocol: listens for beacons, stores up to 8 images, sends them, resumes broken transfers |
 | Web page (<https://tools.meshcore.cz/ldfu>) | only stores firmware in the updater and gives commands, over Web Serial (USB) or Web Bluetooth |
+| Updater page (updater 1.1.0, http://192.168.111.1 on its Wi-Fi `LDFU-XXXX`) | the same from any browser over Wi-Fi; through a phone hotspot or home Wi-Fi it downloads firmware from tools.meshcore.cz |
 
-The updater does the radio work by itself, so the browser, a script or a drone can
-drive it with a few text commands.
+The updater does the radio work by itself, so the browser, its own Wi-Fi page or a
+script can drive it with a few text commands.
 
 ## Radio
 
@@ -35,7 +36,10 @@ transfer of about 470 KB takes about 3 minutes.
 An admin logs in to the repeater and runs `start ldfu ota`. The firmware checks that
 the bootloader is LDFU (`get bootloader.ver` starts with `ldfu-`), answers
 `OK: LDFU id <id> f 869.525 token <16 hex>` and restarts into the bootloader a few
-seconds later. The token goes with the restart:
+seconds later. From v1.19.0.04 the firmware also takes the admin's own token,
+`start ldfu ota [MHz] <16 hex>`: the LDFU page makes a random one with the whole
+command to copy, so a reply lost on the mesh does not matter. The token goes with
+the restart:
 
 - a hand-over block in RAM plus `GPREGRET = 0xA8` (all LDFU versions);
 - with bootloader 1.0.1 and firmware v1.19.0.03 or newer, also a request in flash.
@@ -57,15 +61,18 @@ Radio DFU without a session returns to a valid firmware after **10 minutes**.
 
 1. The repeater sends a beacon every 3 s (every 10 s after an hour without a session).
    The beacon carries its board id, bootloader version, flags (token needed, valid
-   firmware, interrupted session, bootloader update support) and the signal it hears.
-2. The updater sends START with the token, image size, CRC32 and the Nordic init
-   packet. The repeater checks them, erases the image area and answers when it is
+   firmware, interrupted session, bootloader update support) and the signal it hears;
+   from bootloader 1.1.0 (protocol version 2) also a fresh random number (nonce).
+2. The updater sends START with the image size, the Nordic init packet and the
+   token: in protocol version 2 only a proof of it (HMAC-SHA256 over the nonce) and
+   the SHA-256 of the image, in version 1 the token itself and a CRC32. The repeater checks them, erases the image area and answers when it is
    ready. From this point the old firmware is gone: the repeater stays in the
    bootloader until a new image is complete.
 3. DATA in windows of 240-byte chunks. Each acknowledgement says the next chunk
    expected and which later chunks already arrived, so only missing chunks are sent
    again.
-4. FINISH: CRC32 of the whole image, then the CRC16 from the init packet. Only then is
+4. FINISH: SHA-256 (version 2) or CRC32 (version 1) of the whole image, then the
+   CRC16 from the init packet. Only then is
    the firmware marked valid and started.
 
 A session that goes silent for 60 s is suspended. START with the resume flag continues
@@ -115,6 +122,12 @@ Pick files by the actual board:
 
 An update started from the firmware needs the token that the repeater showed to its
 admin, so only someone logged in as admin can start one. Without a valid firmware
-(a fresh install) no token is needed. Protocol version 1 sends the token unencrypted:
-it keeps out updaters that do not know it, not a listener on the channel.
-Authentication is planned for a later protocol version.
+(a fresh install) no token is needed. From bootloader 1.1.0 (protocol version 2) the
+token never goes on the air: the updater proves it for each update with a fresh random
+number from the repeater, and the repeater checks a SHA-256 of the whole image before
+it starts it. A listener can neither start an update nor slip in a changed image.
+Bootloader 1.0.x (protocol version 1) sends the token unencrypted: it keeps out
+updaters that do not know it, not a listener on the channel.
+
+Bootloader 1.1.0 needs updater 1.1.0 or newer (updater 1.0.x does not list it);
+updater 1.1.0 speaks both versions. Update the updater first.
