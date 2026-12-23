@@ -8,7 +8,7 @@
 |---|---|
 | Bootloader LDFU | **1.1.0** |
 | Firmware repeateru | **MeshCore Czech v1.19.0.03** a novější, nebo **MeshCore + LDFU v1.19.0-ldfu.1** a novější |
-| Updater | **1.2.0** |
+| Updater | **1.2.1** |
 
 ## Bootloader
 
@@ -21,7 +21,7 @@ Updater ukazuje verzi bootloaderu číslem (1.1.0); přesnou verzi vypíše na r
 `get bootloader.ver`. Starší bootloader LDFU aktualizujte na 1.1.0 – rádiem, pokud ho
 stránka LDFU nabídne, jinak jednou přes USB (`.uf2`).
 
-**Nejdřív aktualizujte updater (1.1.0 nebo novější, doporučeno 1.2.0), potom
+**Nejdřív aktualizujte updater (1.1.0 nebo novější, doporučeno 1.2.1), potom
 bootloadery.** Updater 1.0.x repeatery s bootloaderem 1.1.0 v seznamu vůbec neuvidí.
 Updater 1.1.0 a novější umí s bootloaderem 1.1.0 (protokol v2) i 1.0.x (protokol v1).
 
@@ -47,7 +47,8 @@ Nejsou to oficiální vydání MeshCore.
 
 | Verze | Co přináší |
 |---|---|
-| **1.2.0** | displej i stránka anglicky, česky, slovensky, německy nebo polsky; zdroj firmwaru stránky ldfu.eu (MeshCore + LDFU) nebo tools.meshcore.cz (MeshCore Czech); tokeny repeaterů uložené v updateru (nikdy neodcházejí); nahrazení uložených souborů novějšími, odhad doby aktualizace, historie jako CSV; protokol beze změny |
+| **1.2.1** | stránka updateru stahuje z www.ldfu.eu (se zálohou i pro jednotlivý soubor), nápověda v jazyce stránky; jinak jako 1.2.0 |
+| 1.2.0 | displej i stránka anglicky, česky, slovensky, německy nebo polsky; zdroj firmwaru stránky ldfu.eu (MeshCore + LDFU) nebo tools.meshcore.cz (MeshCore Czech); tokeny repeaterů uložené v updateru (nikdy neodcházejí); nahrazení uložených souborů novějšími, odhad doby aktualizace, historie jako CSV; protokol beze změny |
 | 1.1.0 | protokol v2 s bootloaderem 1.1.0 a v1 s 1.0.x (pozná podle beaconu), opakování START až 30 s; vlastní Wi-Fi `LDFU-XXXX` se stránkou na http://192.168.111.1; připojení k hotspotu nebo domácí Wi-Fi a stažení firmwaru z tools.meshcore.cz; aktualizace updateru bez USB; historie aktualizací; karta „Příkaz pro repeater“ s vlastním tokenem; menu na displeji, baterie |
 | 1.0.0 | Heltec V4, Heltec V3, XIAO ESP32-S3 + Wio-SX1262; až 8 firmwarů, aktualizace firmwaru i bootloaderu, obnova přerušeného přenosu, USB a Bluetooth s PINem, grafický displej |
 
@@ -73,7 +74,7 @@ Nejsou to oficiální vydání MeshCore.
 |---|---|
 | LDFU bootloader | **1.1.0** |
 | Repeater firmware | **MeshCore Czech v1.19.0.03** or newer, or **MeshCore + LDFU v1.19.0-ldfu.1** or newer |
-| Updater | **1.2.0** |
+| Updater | **1.2.1** |
 
 ### Bootloader
 
@@ -86,7 +87,7 @@ The updater shows the bootloader version as a number (1.1.0); `get bootloader.ve
 repeater shows the exact one. Update an older LDFU bootloader to 1.1.0 – over the radio
 if the LDFU page offers it, otherwise once over USB (`.uf2`).
 
-**Update the updater first (1.1.0 or newer, 1.2.0 recommended), then the
+**Update the updater first (1.1.0 or newer, 1.2.1 recommended), then the
 bootloaders.** Updater 1.0.x does not list repeaters with bootloader 1.1.0 at all.
 Updater 1.1.0 and newer works with bootloader 1.1.0 (protocol v2) and 1.0.x (protocol v1).
 
@@ -112,7 +113,8 @@ not official MeshCore releases.
 
 | Version | What it brings |
 |---|---|
-| **1.2.0** | display and page in English, Czech, Slovak, German or Polish; the page's firmware source ldfu.eu (MeshCore + LDFU) or tools.meshcore.cz (MeshCore Czech); repeater tokens kept in the updater (they never leave it); replacing stored files with newer versions, an estimate of the update duration, history as CSV; protocol unchanged |
+| **1.2.1** | the updater's page downloads from www.ldfu.eu (with a fallback, also for a single file), help in the page's language; otherwise as 1.2.0 |
+| 1.2.0 | display and page in English, Czech, Slovak, German or Polish; the page's firmware source ldfu.eu (MeshCore + LDFU) or tools.meshcore.cz (MeshCore Czech); repeater tokens kept in the updater (they never leave it); replacing stored files with newer versions, an estimate of the update duration, history as CSV; protocol unchanged |
 | 1.1.0 | protocol v2 with bootloader 1.1.0 and v1 with 1.0.x (told by the beacon), START repeated for up to 30 s; its own Wi-Fi `LDFU-XXXX` with a page at http://192.168.111.1; phone hotspot or home Wi-Fi with firmware downloads from tools.meshcore.cz; updater update without USB; update history; "Command for the repeater" card with an own token; display menu, battery |
 | 1.0.0 | Heltec V4, Heltec V3, XIAO ESP32-S3 + Wio-SX1262; up to 8 firmwares, firmware and bootloader updates, resume of a broken transfer, USB and Bluetooth with passkey, graphic display |
 
