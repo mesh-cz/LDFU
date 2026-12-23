@@ -46,7 +46,8 @@ Podrobně: [docs/how-it-works.md](docs/how-it-works.md).
 - **Token se nevysílá** (bootloader 1.1.0, protokol v2): START ho dokazuje HMAC-SHA256
   a repeater před spuštěním zkontroluje SHA-256 celého obrazu.
 - **Updater přes Wi-Fi** z jakéhokoli telefonu s prohlížečem, i bez internetu; přes
-  hotspot nebo domácí Wi-Fi stáhne firmware rovnou z tools.meshcore.cz.
+  hotspot nebo domácí Wi-Fi stáhne firmware rovnou z tools.meshcore.cz (MeshCore Czech)
+  nebo od updateru 1.2.0 z ldfu.eu (MeshCore + LDFU).
 - **USB zůstává:** dvojitý reset, disk UF2.
 - **Rádio:** GFSK 50 kb/s, 869,525 MHz (lze změnit), šířka asi 75 kHz.
 
@@ -131,7 +132,8 @@ Details: [docs/how-it-works.md](docs/how-it-works.md).
 - **The token never goes on the air** (bootloader 1.1.0, protocol v2): START proves it
   with HMAC-SHA256 and the repeater checks the SHA-256 of the whole image before it starts it.
 - **Updater over Wi-Fi** from any phone with a browser, no internet needed; through a
-  hotspot or home Wi-Fi it downloads firmware straight from tools.meshcore.cz.
+  hotspot or home Wi-Fi it downloads firmware straight from tools.meshcore.cz (MeshCore
+  Czech) or, from updater 1.2.0, from ldfu.eu (MeshCore + LDFU).
 - **USB stays:** double reset, UF2 drive.
 - **Radio:** GFSK 50 kbps, 869.525 MHz (configurable), about 75 kHz wide.
 

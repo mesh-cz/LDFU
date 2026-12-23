@@ -13,7 +13,7 @@ the whole chain.
 | LDFU bootloader (repository `ldfu-bootloader`) | sends beacons, receives the image, checks it and starts it; USB DFU (UF2 drive + serial) stays for recovery |
 | LDFU updater (repository `ldfu-updater`) | runs the whole radio protocol: listens for beacons, stores up to 8 images, sends them, resumes broken transfers |
 | Web page (<https://tools.meshcore.cz/ldfu>) | only stores firmware in the updater and gives commands, over Web Serial (USB) or Web Bluetooth |
-| Updater page (updater 1.1.0, http://192.168.111.1 on its Wi-Fi `LDFU-XXXX`) | the same from any browser over Wi-Fi; through a phone hotspot or home Wi-Fi it downloads firmware from tools.meshcore.cz |
+| Updater page (updater 1.1.0 and newer, http://192.168.111.1 on its Wi-Fi `LDFU-XXXX`) | the same from any browser over Wi-Fi; through a phone hotspot or home Wi-Fi it downloads firmware from tools.meshcore.cz, or from updater 1.2.0 from ldfu.eu (setting `site`) |
 
 The updater does the radio work by itself, so the browser, its own Wi-Fi page or a
 script can drive it with a few text commands.
